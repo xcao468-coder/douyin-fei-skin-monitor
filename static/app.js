@@ -115,6 +115,9 @@ function renderStatus(rooms) {
       : "-";
     const gate = room.gate_score == null ? "-" : Number(room.gate_score).toFixed(1);
     const inliers = room.inliers == null ? "-" : room.inliers;
+    const bestText = room.best
+      ? `${esc(skinCn(room.best))}${room.inliers != null && room.inliers < 30 ? "（候选）" : ""}`
+      : "-";
     const phase = room.phase;
     const signal = phase
       ? `G ${Number(phase.green || 0).toFixed(2)} / B ${Math.max(Number(phase.bag_left || 0), Number(phase.bag_right || 0)).toFixed(2)} / H ${Number(phase.hud || 0).toFixed(2)}`
@@ -128,7 +131,7 @@ function renderStatus(rooms) {
       <td>${room.url ? `<a class="room-link" href="${esc(room.url)}" target="_blank" rel="noreferrer">进入直播间 ↗</a>` : "-"}</td>
       <td><span class="badge ${info.cls}">${esc(info.label)}</span>${detail}</td>
       <td class="num">${gate}</td>
-      <td>${room.best ? esc(skinCn(room.best)) : "-"}</td>
+      <td>${bestText}</td>
       <td class="num">${inliers}</td>
       <td class="dim">${signal}</td>
       <td class="dim">${last}</td>

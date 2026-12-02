@@ -205,6 +205,28 @@ class RoomMonitor(threading.Thread):
                         self._set_status("stream lost")
                     return
 
+                sig = self.phase.signals(frame.image, self.game_rect)
+                if sig["in_game"]:
+                    self.last_phase = {
+                        "green": round(sig["green"], 3),
+                        "bag_left": round(sig["bag_left"].score, 3),
+                        "bag_right": round(sig["bag_right"].score, 3),
+                        "hud": round(sig["hud"].score, 3),
+                        "in_game": True,
+                    }
+                    self._log(
+                        "in game on connect (green=%.3f bagL=%.2f bagR=%.2f "
+                        "hud=%.2f), skip 1 fps -> cooldown"
+                        % (
+                            sig["green"],
+                            sig["bag_left"].score,
+                            sig["bag_right"].score,
+                            sig["hud"].score,
+                        )
+                    )
+                    self._cooldown()
+                    return
+
                 hit = self._detect(frame.image)
                 last = self.detector.last if self.detector is not None else {}
                 if last.get("gate") and last.get("game_rect"):
@@ -265,6 +287,9 @@ class RoomMonitor(threading.Thread):
     def _cooldown(self) -> None:
         """Low-rate checks until the current match is over."""
         self._set_status("cooldown")
+        if self.detector is not None:
+            # Do not keep showing the low-confidence loading candidate in the UI.
+            self.detector.last = {}
         checks = 0
         low_streak = 0
         while not self.stop_event.is_set():

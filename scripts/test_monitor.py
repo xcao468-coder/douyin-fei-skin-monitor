@@ -128,6 +128,39 @@ def main():
     worker2.join(timeout=10)
     assert not worker2.is_alive()
     print("PASS no-fei loading -> cooldown", worker2.last_phase)
+
+    # If the monitor connects mid-game, phase-first must enter cooldown immediately.
+    FakeStream.scripts = [[gameplay], [gameplay]]
+    FakeStream.instances = []
+    stop3 = threading.Event()
+    hits3 = []
+
+    def on_hit3(worker, frame, hit, snapshot):
+        hits3.append(hit.skin)
+
+    worker3 = RoomMonitor(
+        RoomSpec(name="小国暃", url="https://live.douyin.com/123456789"),
+        lambda: LoadingSkinDetector(os.path.join(ROOT, "data", "skins")),
+        on_hit3,
+        stop3,
+        alert_dir=tmp,
+        recheck_seconds=0.10,
+        retry_seconds=0.05,
+    )
+    worker3.start()
+    deadline = time.time() + 10
+    while time.time() < deadline and not (
+        worker3.status == "cooldown" and worker3.last_phase.get("in_game")
+    ):
+        time.sleep(0.1)
+    assert worker3.status == "cooldown", worker3.status
+    assert worker3.last_phase.get("in_game") is True, worker3.last_phase
+    assert not hits3, hits3
+    stop3.set()
+    worker3.request_stop()
+    worker3.join(timeout=10)
+    assert not worker3.is_alive()
+    print("PASS in-game on connect -> cooldown", worker3.last_phase)
     print("tmp", tmp)
 
 
