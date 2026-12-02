@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -89,6 +90,44 @@ def main():
         assert "小国暃" in os.path.basename(snapshot), snapshot
     assert len(FakeStream.instances) == 5, len(FakeStream.instances)
     print("PASS", hits)
+
+    # A 5x2 loading screen without 暃 must still enter cooldown, without an alert.
+    no_fei = imread(os.path.join(ROOT, "tests", "assets", "loading_no_fei.jpg"))
+    assert no_fei is not None
+    FakeStream.scripts = [
+        [no_fei, no_fei, no_fei],
+        [gameplay],
+    ]
+    FakeStream.instances = []
+    stop2 = threading.Event()
+    hits2 = []
+
+    def on_hit2(worker, frame, hit, snapshot):
+        hits2.append(hit.skin)
+
+    worker2 = RoomMonitor(
+        RoomSpec(name="小国暃", url="https://live.douyin.com/123456789"),
+        lambda: LoadingSkinDetector(os.path.join(ROOT, "data", "skins")),
+        on_hit2,
+        stop2,
+        alert_dir=tmp,
+        recheck_seconds=0.10,
+        retry_seconds=0.05,
+    )
+    worker2.start()
+    deadline = time.time() + 15
+    while time.time() < deadline and not (
+        worker2.status == "cooldown" and worker2.last_phase.get("in_game")
+    ):
+        time.sleep(0.1)
+    assert worker2.status == "cooldown", worker2.status
+    assert not hits2, hits2
+    assert worker2.last_phase.get("in_game") is True, worker2.last_phase
+    stop2.set()
+    worker2.request_stop()
+    worker2.join(timeout=10)
+    assert not worker2.is_alive()
+    print("PASS no-fei loading -> cooldown", worker2.last_phase)
     print("tmp", tmp)
 
 

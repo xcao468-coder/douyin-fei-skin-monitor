@@ -196,6 +196,7 @@ class RoomMonitor(threading.Thread):
             self.detector = self.detector_factory()
             self._set_status("watching")
             gate_logged = False
+            gate_streak = 0
 
             while not self.stop_event.is_set():
                 frame = stream.read(timeout=10.0)
@@ -208,6 +209,7 @@ class RoomMonitor(threading.Thread):
                 last = self.detector.last if self.detector is not None else {}
                 if last.get("gate") and last.get("game_rect"):
                     self.game_rect = last["game_rect"]
+                gate_streak = gate_streak + 1 if last.get("gate") else 0
 
                 if last.get("gate"):
                     if not gate_logged:
@@ -241,6 +243,19 @@ class RoomMonitor(threading.Thread):
 
                 if hit is not None:
                     self._handle_hit(frame, hit)
+                    self._cooldown()
+                    return
+
+                if gate_streak >= 3:
+                    self._log(
+                        "loading screen without 暃 (gate=%.1f best=%s inl=%s), "
+                        "enter cooldown"
+                        % (
+                            last.get("gate_score", 0.0),
+                            last.get("best"),
+                            last.get("inliers"),
+                        )
+                    )
                     self._cooldown()
                     return
         finally:
