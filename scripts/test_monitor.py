@@ -54,6 +54,7 @@ def main():
         [loading, loading],
         [gameplay],
         [loading],
+        [loading],
         [loading, loading],
     ]
     FakeStream.instances = []
@@ -86,7 +87,7 @@ def main():
     for _, _, snapshot in hits:
         assert snapshot and os.path.exists(snapshot), snapshot
         assert "小国暃" in os.path.basename(snapshot), snapshot
-    assert len(FakeStream.instances) == 4, len(FakeStream.instances)
+    assert len(FakeStream.instances) == 5, len(FakeStream.instances)
     print("PASS", hits)
     print("tmp", tmp)
 

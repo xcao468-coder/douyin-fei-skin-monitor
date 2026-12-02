@@ -105,7 +105,7 @@ function renderSummary(rooms) {
 function renderStatus(rooms) {
   const body = $("#statusBody");
   if (!rooms.length) {
-    body.innerHTML = '<tr><td colspan="7" class="empty">还没有房间，先在下方添加</td></tr>';
+    body.innerHTML = '<tr><td colspan="8" class="empty">还没有房间，先在下方添加</td></tr>';
     return;
   }
   body.innerHTML = rooms.map((room) => {
@@ -115,6 +115,10 @@ function renderStatus(rooms) {
       : "-";
     const gate = room.gate_score == null ? "-" : Number(room.gate_score).toFixed(1);
     const inliers = room.inliers == null ? "-" : room.inliers;
+    const phase = room.phase;
+    const signal = phase
+      ? `G ${Number(phase.green || 0).toFixed(2)} / B ${Math.max(Number(phase.bag_left || 0), Number(phase.bag_right || 0)).toFixed(2)} / H ${Number(phase.hud || 0).toFixed(2)}`
+      : "-";
     const raw = String(room.state || "");
     const detail = (raw.startsWith("offline") || raw.startsWith("error") || raw.startsWith("stream lost"))
       ? `<div class="muted" style="margin-top:4px">${esc(raw)}</div>`
@@ -126,6 +130,7 @@ function renderStatus(rooms) {
       <td class="num">${gate}</td>
       <td>${room.best ? esc(skinCn(room.best)) : "-"}</td>
       <td class="num">${inliers}</td>
+      <td class="dim">${signal}</td>
       <td class="dim">${last}</td>
     </tr>`;
   }).join("");

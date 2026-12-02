@@ -26,8 +26,8 @@ import requests
 
 from .alerts import save_alert
 from .douyin import load_cookies
-from .gate import MAX_GREEN, green_fraction
 from .io_utils import imwrite
+from .phase import PhaseDetector
 from .pipeline import Hit, LoadingSkinDetector
 from .stream import Frame, LiveStream
 
@@ -82,8 +82,8 @@ class RoomMonitor(threading.Thread):
         ended_retry_seconds: float = 300.0,
         recheck_seconds: float = 50.0,
         probe_quality: str = "SD1",
-        probe_width: int = 320,
-        probe_height: int = 180,
+        probe_width: int = 1280,
+        probe_height: int = 720,
         save_gate_dir: Optional[str] = None,
         cookie_path: Optional[str] = None,
         verbose: bool = False,
@@ -118,6 +118,9 @@ class RoomMonitor(threading.Thread):
         self.detector: Optional[LoadingSkinDetector] = None
         self.status = "starting"
         self.last_hit: dict = {}
+        self.game_rect: Optional[tuple[float, float, float, float]] = None
+        self.last_phase: dict = {}
+        self.phase = PhaseDetector()
         self._status_lock = threading.Lock()
 
     # ---------------------------------------------------------------- public
@@ -138,6 +141,7 @@ class RoomMonitor(threading.Thread):
             "best": last.get("best"),
             "inliers": last.get("inliers"),
             "last_hit": self.last_hit or None,
+            "phase": self.last_phase or None,
         }
 
     def status_line(self) -> str:
@@ -202,6 +206,8 @@ class RoomMonitor(threading.Thread):
 
                 hit = self._detect(frame.image)
                 last = self.detector.last if self.detector is not None else {}
+                if last.get("gate") and last.get("game_rect"):
+                    self.game_rect = last["game_rect"]
 
                 if last.get("gate"):
                     if not gate_logged:
@@ -245,6 +251,7 @@ class RoomMonitor(threading.Thread):
         """Low-rate checks until the current match is over."""
         self._set_status("cooldown")
         checks = 0
+        low_streak = 0
         while not self.stop_event.is_set():
             # Small jitter spreads ten rooms' probes instead of starting ten
             # ffmpeg processes on the same second.
@@ -275,14 +282,45 @@ class RoomMonitor(threading.Thread):
                     if self.verbose:
                         self._log(f"cooldown: no frame ({stream.error_tail()})")
                     continue
-                green = green_fraction(frame.image)
-                if green <= MAX_GREEN:
-                    self._log(f"cooldown: game over (green={green:.3f}), resume")
-                    return
-                if self.verbose or checks % 6 == 0:
+
+                sig = self.phase.signals(frame.image, self.game_rect)
+                self.last_phase = {
+                    "green": round(sig["green"], 3),
+                    "bag_left": round(sig["bag_left"].score, 3),
+                    "bag_right": round(sig["bag_right"].score, 3),
+                    "hud": round(sig["hud"].score, 3),
+                    "in_game": bool(sig["in_game"]),
+                }
+                if sig["in_game"]:
+                    low_streak = 0
+                    if self.verbose or checks % 6 == 0:
+                        self._log(
+                            "cooldown: in game (green=%.3f bagL=%.2f bagR=%.2f hud=%.2f)"
+                            % (
+                                sig["green"],
+                                sig["bag_left"].score,
+                                sig["bag_right"].score,
+                                sig["hud"].score,
+                            )
+                        )
+                else:
+                    low_streak += 1
+                    if low_streak < 2:
+                        self._log(
+                            "cooldown: all signals false (1/2), wait one more probe"
+                        )
+                        continue
                     self._log(
-                        f"cooldown: still in game (green={green:.3f}, check {checks})"
+                        "cooldown: game over after 2 confirmations "
+                        "(green=%.3f bagL=%.2f bagR=%.2f hud=%.2f), resume"
+                        % (
+                            sig["green"],
+                            sig["bag_left"].score,
+                            sig["bag_right"].score,
+                            sig["hud"].score,
+                        )
                     )
+                    return
             finally:
                 stream.close()
                 if self.stream is stream:

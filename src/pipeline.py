@@ -62,6 +62,7 @@ class LoadingSkinDetector:
         self.history: deque[tuple[str, int]] = deque(maxlen=confirm_frames)
         self.latched = False
         self.last: dict = {}
+        self.last_game_rect = None
 
     def reset(self):
         """Clear the confirmation window (call on a non-matching frame)."""
@@ -99,6 +100,8 @@ class LoadingSkinDetector:
             self.reset()
             return None
         self.last = {"grid": True, "gate": True, "gate_score": float(gate_score)}
+        self.last_game_rect = det.game_rect
+        self.last["game_rect"] = det.game_rect
 
         best = None
         best_second = ("", 0)
