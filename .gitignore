@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+outputs/
+config/rooms.json
+data/negatives/
+tools/
+.playwright/
+dist/

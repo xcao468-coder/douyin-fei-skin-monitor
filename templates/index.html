@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>暃皮肤直播监控</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">暃</div>
+      <div>
+        <h1>暃皮肤直播监控</h1>
+        <p>抖音 · 5v5 加载画面 · 碧珀绯影 / 星界游侠 / 埋骨钱 / 朽木白哉</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="runState" class="chip">未启动</span>
+      <button id="btnStart" class="btn primary">启动监控</button>
+      <button id="btnStop" class="btn">停止</button>
+      <button id="btnCaptcha" class="btn warn">验证码 / 刷新 Cookie</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="summary" id="summary">
+      <div class="stat"><div class="label">总房间</div><div class="value" id="statTotal">0</div><div class="hint">最多 10 个</div></div>
+      <div class="stat ok"><div class="label">正在监控</div><div class="value" id="statWatching">0</div><div class="hint">1 fps 检测中</div></div>
+      <div class="stat warn"><div class="label">冷却中</div><div class="value" id="statCooldown">0</div><div class="hint">每 50 秒探针</div></div>
+      <div class="stat err"><div class="label">离线 / 掉流</div><div class="value" id="statOffline">0</div><div class="hint">自动重试</div></div>
+    </section>
+
+    <div class="columns">
+      <div class="col-main">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>直播间状态</h2>
+            <span class="muted" id="lastRefresh">等待刷新</span>
+          </div>
+          <div class="table-wrap">
+            <table class="status-table">
+              <thead>
+                <tr>
+                  <th>房间</th>
+                  <th>链接</th>
+                  <th>状态</th>
+                  <th>门控</th>
+                  <th>最佳匹配</th>
+                  <th>inliers</th>
+                  <th>最近命中</th>
+                </tr>
+              </thead>
+              <tbody id="statusBody">
+                <tr><td colspan="7" class="empty">正在加载...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>房间配置</h2>
+            <div class="actions">
+              <button id="btnAddRoom" class="btn small">+ 添加房间</button>
+              <button id="btnSaveRooms" class="btn primary small">保存并应用</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="config-table">
+              <thead>
+                <tr>
+                  <th style="width:150px">名称</th>
+                  <th>直播间 URL / 房间号</th>
+                  <th style="width:70px">启用</th>
+                  <th style="width:70px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="configBody"></tbody>
+            </table>
+          </div>
+          <p class="hint">最多 10 个；保存后会自动重启监控。示例：https://live.douyin.com/862492571987</p>
+        </section>
+      </div>
+
+      <aside class="col-side">
+        <section class="panel">
+          <div class="panel-head"><h2>最近命中</h2><span class="muted">自动刷新</span></div>
+          <div id="hits" class="hits">
+            <div class="empty">还没有命中</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>运行日志</h2><span class="muted" id="logCount"></span></div>
+          <pre id="logs" class="logs"></pre>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div id="captchaModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>抖音验证码 / Cookie</h2>
+          <p class="muted">在下方画面里按住滑块拖到缺口处；单击可以点页面按钮（如刷新）。</p>
+        </div>
+        <button id="btnCloseCaptcha" class="icon-btn" title="关闭">×</button>
+      </div>
+      <div class="captcha-bar">
+        <select id="captchaRoom"></select>
+        <button id="btnCaptchaStart" class="btn primary small">打开验证页</button>
+        <button id="btnCaptchaStop" class="btn small">停止</button>
+        <span id="captchaStatus" class="chip">idle</span>
+      </div>
+      <div class="captcha-stage">
+        <img id="captchaImg" alt="验证码画面" draggable="false" src="">
+        <div id="captchaEmpty" class="empty">点击“打开验证页”后，这里会显示实时画面</div>
+      </div>
+      <div class="modal-foot">
+        <span id="captchaMessage" class="muted"></span>
+        <span class="muted">验证通过后会自动保存 Cookie 并重启监控。</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="{{ url_for('static', filename='app.js') }}?v=2"></script>
+</body>
+</html>

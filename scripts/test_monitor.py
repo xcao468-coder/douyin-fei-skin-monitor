@@ -1,0 +1,95 @@
+"""State-machine test with a fake live stream (no network / ffmpeg)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import threading
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from src.io_utils import imread  # noqa: E402
+from src.monitor import RoomMonitor, RoomSpec  # noqa: E402
+from src.pipeline import LoadingSkinDetector  # noqa: E402
+from src.stream import Frame  # noqa: E402
+
+
+class FakeStream:
+    scripts: list[list] = []
+    instances: list["FakeStream"] = []
+
+    def __init__(self, *args, **kwargs):
+        self.frames = list(self.scripts.pop(0)) if self.scripts else []
+        self.closed = False
+        self.last_error = "fake"
+        FakeStream.instances.append(self)
+
+    def open(self):
+        return True
+
+    def read(self, timeout=10.0):
+        if not self.frames or self.closed:
+            return None
+        return Frame(index=0, image=self.frames.pop(0), room=None, timestamp=0.0)
+
+    def close(self):
+        self.closed = True
+
+    def error_tail(self):
+        return "fake"
+
+
+def main():
+    import src.monitor as monitor_mod
+
+    loading = imread(os.path.join(ROOT, "tests", "assets", "loading_bipo.jpg"))
+    gameplay = imread(os.path.join(ROOT, "tests", "assets", "gameplay.jpg"))
+    assert loading is not None and gameplay is not None
+
+    # watch #1 (2 loading frames -> hit), cooldown #1 (gameplay -> stay),
+    # cooldown #2 (loading -> resume), watch #2 (2 loading frames -> hit).
+    FakeStream.scripts = [
+        [loading, loading],
+        [gameplay],
+        [loading],
+        [loading, loading],
+    ]
+    FakeStream.instances = []
+    monitor_mod.LiveStream = FakeStream
+
+    stop = threading.Event()
+    hits = []
+    tmp = tempfile.mkdtemp(prefix="fei_monitor_test_")
+
+    def on_hit(worker, frame, hit, snapshot):
+        hits.append((hit.skin, hit.card_index, snapshot))
+        if len(hits) >= 2:
+            stop.set()
+
+    worker = RoomMonitor(
+        RoomSpec(name="小国暃", url="https://live.douyin.com/123456789"),
+        lambda: LoadingSkinDetector(os.path.join(ROOT, "data", "skins")),
+        on_hit,
+        stop,
+        alert_dir=tmp,
+        recheck_seconds=0.05,
+        retry_seconds=0.05,
+    )
+    worker.start()
+    worker.join(timeout=30)
+    assert not worker.is_alive(), "worker did not stop"
+    assert len(hits) == 2, hits
+    assert all(h[0] == "bipo_feiyin" for h in hits), hits
+    assert all(h[1] == 6 for h in hits), hits  # bottom row, second card (0-based)
+    for _, _, snapshot in hits:
+        assert snapshot and os.path.exists(snapshot), snapshot
+        assert "小国暃" in os.path.basename(snapshot), snapshot
+    assert len(FakeStream.instances) == 4, len(FakeStream.instances)
+    print("PASS", hits)
+    print("tmp", tmp)
+
+
+if __name__ == "__main__":
+    main()

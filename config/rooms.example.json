@@ -1,0 +1,9 @@
+{
+  "rooms": [
+    {
+      "name": "示例房间",
+      "url": "https://live.douyin.com/862492571987",
+      "enabled": true
+    }
+  ]
+}
