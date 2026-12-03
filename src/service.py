@@ -9,7 +9,7 @@ import threading
 import time
 from typing import Optional
 
-from .alerts import play_alert_sound
+from .alerts import notify_windows, play_alert_sound
 from .monitor import RoomMonitor, RoomSpec, card_position, parse_web_rid
 from .pipeline import Hit, LoadingSkinDetector
 
@@ -49,6 +49,7 @@ class MonitorService:
         self._running = False
         self.logs: deque[str] = deque(maxlen=500)
         self.hits: deque[dict] = deque(maxlen=80)
+        self._last_attention: dict[str, float] = {}
         self.specs: list[RoomSpec] = []
         self._load_specs()
         self._load_hits()
@@ -135,6 +136,7 @@ class MonitorService:
             if self._running:
                 return True
             self._stop = threading.Event()
+            self._last_attention.clear()
             enabled = [s for s in self.specs if s.enabled]
             if not enabled:
                 self._log("no enabled rooms")
@@ -156,6 +158,7 @@ class MonitorService:
                     recheck_seconds=self.recheck_seconds,
                     cookie_path=self.cookie_path,
                     log_sink=self._log,
+                    on_status=self._on_status,
                 )
                 self._workers[spec.web_rid] = worker
             for worker in self._workers.values():
@@ -224,6 +227,38 @@ class MonitorService:
     # --------------------------------------------------------------- helpers
     def _detector_factory(self) -> LoadingSkinDetector:
         return LoadingSkinDetector(self.skin_dir)
+
+    def _on_status(self, worker: RoomMonitor, status: str) -> None:
+        text = status.lower()
+        if "captcha" in text:
+            kind = "captcha"
+            title = "直播监控需要验证码"
+            message = (
+                f"{worker.spec.name} 需要滑块验证码，监控会自动重试。"
+                "请到界面点「验证码 / 刷新 Cookie」。"
+            )
+            cooldown = 300.0
+        elif "stream lost" in text:
+            kind = "stream"
+            title = "直播流中断"
+            message = f"{worker.spec.name} 直播流中断，正在自动重连。"
+            cooldown = 120.0
+        elif "offline" in text and "room ended" not in text:
+            kind = "offline"
+            title = "直播间断开"
+            message = f"{worker.spec.name} 直播间断开：{status}"
+            cooldown = 120.0
+        else:
+            return
+
+        now = time.time()
+        with self._lock:
+            last = self._last_attention.get(kind, 0.0)
+            if now - last < cooldown:
+                return
+            self._last_attention[kind] = now
+        notify_windows(title, message)
+        self._log(f"NOTIFY {title}: {message}")
 
     def _on_hit(
         self, worker: RoomMonitor, frame, hit: Hit, snapshot: str

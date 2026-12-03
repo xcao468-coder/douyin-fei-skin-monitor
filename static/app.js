@@ -169,12 +169,46 @@ function renderLogs(logs) {
   if (atBottom) el.scrollTop = el.scrollHeight;
 }
 
+function renderAttention(rooms) {
+  const attention = rooms.filter((room) => {
+    const s = String(room.state || "");
+    return /captcha|stream lost|offline/i.test(s) && !/room ended/i.test(s);
+  });
+  const el = $("#attention");
+  if (!attention.length) {
+    el.classList.add("hidden");
+    document.title = "暃皮肤直播监控";
+    return;
+  }
+  const captcha = attention.filter((room) => /captcha/i.test(String(room.state)));
+  const names = attention.map((room) => room.name).slice(0, 4).join("、");
+  const more = attention.length > 4 ? " 等" : "";
+  el.classList.remove("hidden");
+  $("#attentionTitle").textContent = captcha.length
+    ? "直播监控需要验证码"
+    : "直播流中断";
+  $("#attentionText").textContent = `${names}${more} 需要处理`;
+  const button = $("#attentionBtn");
+  if (captcha.length) {
+    button.textContent = "去验证";
+    button.onclick = openCaptcha;
+    document.title = "⚠ 需要验证码 · 暃皮肤直播监控";
+  } else {
+    button.textContent = "查看状态";
+    button.onclick = () => {
+      document.querySelector(".status-table").scrollIntoView({ behavior: "smooth" });
+    };
+    document.title = "⚠ 直播流中断 · 暃皮肤直播监控";
+  }
+}
+
 async function refreshStatus() {
   try {
     const data = await api("/api/status");
     state.rooms = data.rooms || [];
     renderSummary(state.rooms);
     renderStatus(state.rooms);
+    renderAttention(state.rooms);
     renderHits(data.hits || []);
     renderLogs(data.logs || []);
     updateRunState(!!data.running);

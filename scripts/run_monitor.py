@@ -14,7 +14,7 @@ import requests
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from src.alerts import play_alert_sound  # noqa: E402
+from src.alerts import notify_windows, play_alert_sound  # noqa: E402
 from src.douyin import fetch_room, load_cookies  # noqa: E402
 from src.monitor import RoomMonitor, RoomSpec, card_position, parse_web_rid  # noqa: E402
 from src.pipeline import Hit, LoadingSkinDetector  # noqa: E402
@@ -207,6 +207,33 @@ def main() -> None:
         if not args.no_sound:
             play_alert_sound()
 
+    last_attention: dict[str, float] = {}
+
+    def on_status(worker: RoomMonitor, status: str) -> None:
+        text = status.lower()
+        if "captcha" in text:
+            kind, title = "captcha", "直播监控需要验证码"
+            message = (
+                f"{worker.spec.name} 需要滑块验证码，请到界面点"
+                "「验证码 / 刷新 Cookie」。"
+            )
+            cooldown = 300.0
+        elif "stream lost" in text:
+            kind, title = "stream", "直播流中断"
+            message = f"{worker.spec.name} 直播流中断，正在自动重连。"
+            cooldown = 120.0
+        elif "offline" in text and "room ended" not in text:
+            kind, title = "offline", "直播间断开"
+            message = f"{worker.spec.name} 直播间断开：{status}"
+            cooldown = 120.0
+        else:
+            return
+        now = time.time()
+        if now - last_attention.get(kind, 0.0) < cooldown:
+            return
+        last_attention[kind] = now
+        notify_windows(title, message)
+
     workers = [
         RoomMonitor(
             spec,
@@ -224,6 +251,7 @@ def main() -> None:
             save_gate_dir=os.path.join(ROOT, "outputs", "gate") if args.save_gate else None,
             cookie_path=COOKIE_PATH,
             verbose=args.verbose,
+            on_status=on_status,
         )
         for spec in specs
     ]

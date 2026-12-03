@@ -88,6 +88,7 @@ class RoomMonitor(threading.Thread):
         cookie_path: Optional[str] = None,
         verbose: bool = False,
         log_sink: Optional[Callable[[str], None]] = None,
+        on_status: Optional[Callable[["RoomMonitor", str], None]] = None,
     ):
         super().__init__(name=f"room-{spec.name}", daemon=True)
         self.spec = spec
@@ -108,6 +109,7 @@ class RoomMonitor(threading.Thread):
         self.save_gate_dir = save_gate_dir
         self.verbose = verbose
         self.log_sink = log_sink
+        self.on_status = on_status
 
         self.session = requests.Session()
         if cookie_path:
@@ -451,6 +453,11 @@ class RoomMonitor(threading.Thread):
                 changed = True
         if changed:
             self._log(status)
+            if self.on_status is not None:
+                try:
+                    self.on_status(self, status)
+                except Exception as exc:
+                    self._log(f"status callback failed: {exc}")
 
     def _log(self, message: str) -> None:
         line = f"[{time.strftime('%H:%M:%S')}] {self.spec.name}: {message}"

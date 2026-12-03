@@ -82,3 +82,30 @@ def play_alert_sound() -> None:
             pass
 
     threading.Thread(target=_run, name="alert-sound", daemon=True).start()
+
+
+def notify_windows(title: str, message: str, sound: bool = True) -> bool:
+    """Push a Windows Toast (and optionally a system sound)."""
+    ok = False
+    try:
+        from winotify import Notification
+
+        Notification(
+            app_id="暃皮肤监控",
+            title=title,
+            msg=message,
+            duration="long",
+        ).show()
+        ok = True
+    except Exception:
+        pass
+    if sound:
+        try:
+            import winsound
+
+            winsound.PlaySound(
+                "SystemHand", winsound.SND_ALIAS | winsound.SND_ASYNC
+            )
+        except Exception:
+            pass
+    return ok
