@@ -122,6 +122,7 @@ class RoomMonitor(threading.Thread):
         self.last_phase: dict = {}
         self.phase = PhaseDetector()
         self._status_lock = threading.Lock()
+        self._failures = 0
 
     # ---------------------------------------------------------------- public
     def request_stop(self) -> None:
@@ -173,6 +174,9 @@ class RoomMonitor(threading.Thread):
             pass
 
     # ----------------------------------------------------------------- states
+    def _backoff_seconds(self) -> float:
+        return min(300.0, self.retry_seconds * (2 ** min(self._failures, 4)))
+
     def _watch(self) -> None:
         stream = LiveStream(
             self.spec.web_rid,
@@ -185,11 +189,16 @@ class RoomMonitor(threading.Thread):
         try:
             if not stream.open():
                 self._set_status(f"offline: {stream.last_error}")
-                wait = (
-                    self.ended_retry_seconds
-                    if "room ended" in stream.last_error
-                    else self.retry_seconds
-                )
+                if "room ended" in stream.last_error:
+                    wait = self.ended_retry_seconds
+                else:
+                    self._failures += 1
+                    wait = self._backoff_seconds()
+                    if self._failures > 1:
+                        self._log(
+                            f"reconnect backoff {wait:.0f}s "
+                            f"(failures={self._failures})"
+                        )
                 self.stop_event.wait(wait)
                 return
 
@@ -197,13 +206,24 @@ class RoomMonitor(threading.Thread):
             self._set_status("watching")
             gate_logged = False
             gate_streak = 0
+            frames_seen = 0
 
             while not self.stop_event.is_set():
                 frame = stream.read(timeout=10.0)
                 if frame is None:
                     if not self.stop_event.is_set():
                         self._set_status("stream lost")
+                        if frames_seen < 60:
+                            self._failures += 1
+                        else:
+                            self._failures = 0
+                        wait = self._backoff_seconds()
+                        self._log(f"stream lost, retry in {wait:.0f}s")
+                        self.stop_event.wait(wait)
                     return
+                frames_seen += 1
+                if frames_seen >= 60:
+                    self._failures = 0
 
                 sig = self.phase.signals(frame.image, self.game_rect)
                 if sig["in_game"]:
@@ -376,6 +396,7 @@ class RoomMonitor(threading.Thread):
 
     def _handle_hit(self, frame: Frame, hit: Hit) -> None:
         # Stop decoding before doing snapshot/notification work.
+        self._failures = 0
         stream = self.stream
         if stream is not None:
             stream.close()
