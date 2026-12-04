@@ -323,7 +323,7 @@ function renderAttention(rooms) {
   if (!attention.length) {
     el.classList.add("d-none");
     el.classList.remove("d-flex");
-    document.title = "暃皮肤直播监控";
+    document.title = "暃直播监控";
     return;
   }
   const captcha = attention.filter((room) => /captcha/i.test(String(room.state)));
@@ -337,11 +337,11 @@ function renderAttention(rooms) {
   if (captcha.length) {
     button.textContent = "去验证";
     button.onclick = openCaptcha;
-    document.title = "⚠ 需要验证码 · 暃皮肤直播监控";
+    document.title = "⚠ 需要验证码 · 暃直播监控";
   } else {
     button.textContent = "查看状态";
     button.onclick = () => $("#statusBody").scrollIntoView({ behavior: "smooth", block: "center" });
-    document.title = "⚠ 直播流中断 · 暃皮肤直播监控";
+    document.title = "⚠ 直播流中断 · 暃直播监控";
   }
 }
 

@@ -91,7 +91,7 @@ def notify_windows(title: str, message: str, sound: bool = True) -> bool:
         from winotify import Notification
 
         Notification(
-            app_id="暃皮肤监控",
+            app_id="暃直播监控",
             title=title,
             msg=message,
             duration="long",

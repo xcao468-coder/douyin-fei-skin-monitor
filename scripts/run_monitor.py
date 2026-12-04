@@ -84,7 +84,7 @@ def build_tray(stop_event: threading.Event, config_path: str):
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("退出", quit_app),
     )
-    return pystray.Icon("fei-skin-monitor", image, "暃皮肤监控", menu)
+    return pystray.Icon("fei-live-monitor", image, "暃直播监控", menu)
 
 
 def notify_hit(icon, worker: RoomMonitor, hit) -> None:
@@ -104,7 +104,7 @@ def notify_hit(icon, worker: RoomMonitor, hit) -> None:
         from winotify import Notification
 
         Notification(
-            app_id="暃皮肤监控",
+            app_id="暃直播监控",
             title=title,
             msg=message,
             duration="long",
