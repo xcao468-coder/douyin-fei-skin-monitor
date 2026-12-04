@@ -17,6 +17,8 @@ const state = {
   audioCtx: null,
   chart: null,
   theme: localStorage.getItem("fei-theme") || "dark",
+  filter: "all",
+  query: "",
 };
 
 function esc(value) {
@@ -27,6 +29,27 @@ function esc(value) {
 
 function skinCn(name) {
   return SKIN_CN[name] || name || "-";
+}
+
+const SKIN_CLASS = {
+  bipo_feiyin: "bipo",
+  xingjie_youxia: "xingjie",
+  maigu_qian: "maigu",
+  xiujie_baizai: "xiujie",
+};
+
+function skinClass(name) {
+  return SKIN_CLASS[name] || "other";
+}
+
+function stateKind(raw) {
+  const value = String(raw || "");
+  if (value.startsWith("watching")) return "watching";
+  if (value.startsWith("cooldown")) return "cooldown";
+  if (value.startsWith("stream lost")) return "lost";
+  if (value.startsWith("error")) return "error";
+  if (value.startsWith("offline")) return "offline";
+  return "idle";
 }
 
 async function api(path, options = {}) {
@@ -78,7 +101,6 @@ function applyTheme(theme) {
   localStorage.setItem("fei-theme", state.theme);
   if (state.chart && window.Chart) {
     Chart.defaults.color = dark ? "#9aa8bf" : "#5c6b82";
-    state.chart.options.plugins.legend.labels.color = Chart.defaults.color;
     state.chart.update();
   }
 }
@@ -127,39 +149,92 @@ function signalHtml(room) {
   const bag = Math.max(Number(p.bag_left || 0), Number(p.bag_right || 0));
   const fmt = (v) => Number(v || 0).toFixed(2);
   return `<div class="signal-cell">
-    <span class="badge bg-success-lt text-success">G ${fmt(p.green)}</span>
-    <span class="badge bg-warning-lt text-warning">B ${bag.toFixed(2)}</span>
-    <span class="badge bg-azure-lt text-azure">H ${fmt(p.hud)}</span>
+    <span class="badge bg-success-lt text-success" title="绿色包抄信号">G ${fmt(p.green)}</span>
+    <span class="badge bg-warning-lt text-warning" title="金色背包信号">B ${bag.toFixed(2)}</span>
+    <span class="badge bg-azure-lt text-azure" title="右上角时间 + FPS">H ${fmt(p.hud)}</span>
   </div>`;
+}
+
+function gateHtml(score) {
+  if (score == null) return '<span class="text-secondary">-</span>';
+  const value = Math.max(0, Math.min(100, Number(score)));
+  const level = value >= 70 ? "hot" : value >= 45 ? "warm" : "cold";
+  return `<div class="gate-cell ${level}" title="门控分 ${value.toFixed(1)}">
+    <span class="gate-num">${value.toFixed(1)}</span>
+    <span class="gate-meter"><i style="width:${value}%"></i></span>
+  </div>`;
+}
+
+function inliersHtml(value) {
+  if (value == null) return '<span class="text-secondary">-</span>';
+  const level = value >= 30 ? "ok" : value >= 18 ? "warn" : "low";
+  return `<span class="inliers ${level}"><i></i>${esc(value)}</span>`;
 }
 
 function renderStatus(rooms) {
   const body = $("#statusBody");
+  const isOffline = (room) => {
+    const s = String(room.state || "");
+    return s.startsWith("offline") || s.startsWith("stream lost") || s.startsWith("error");
+  };
+  const counts = {
+    all: rooms.length,
+    watching: rooms.filter((room) => String(room.state).startsWith("watching")).length,
+    cooldown: rooms.filter((room) => String(room.state).startsWith("cooldown")).length,
+    offline: rooms.filter(isOffline).length,
+  };
+  $("#filterAll").textContent = counts.all;
+  $("#filterWatching").textContent = counts.watching;
+  $("#filterCooldown").textContent = counts.cooldown;
+  $("#filterOffline").textContent = counts.offline;
+
+  const query = state.query;
+  const filtered = rooms.filter((room) => {
+    const matchFilter =
+      state.filter === "all" ||
+      (state.filter === "watching" && String(room.state).startsWith("watching")) ||
+      (state.filter === "cooldown" && String(room.state).startsWith("cooldown")) ||
+      (state.filter === "offline" && isOffline(room));
+    if (!matchFilter) return false;
+    if (!query) return true;
+    return [room.name, room.url, room.state, room.best]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(query));
+  });
+
   if (!rooms.length) {
     body.innerHTML = '<tr><td colspan="8" class="text-secondary text-center py-4">还没有房间，先在下方添加</td></tr>';
     return;
   }
-  body.innerHTML = rooms.map((room) => {
+  if (!filtered.length) {
+    body.innerHTML = '<tr><td colspan="8" class="text-secondary text-center py-4">没有匹配的房间</td></tr>';
+    return;
+  }
+  body.innerHTML = filtered.map((room) => {
     const info = stateInfo(room.state);
     const raw = String(room.state || "");
+    const kind = stateKind(raw);
     const detail = (raw.startsWith("offline") || raw.startsWith("error") || raw.startsWith("stream lost"))
       ? `<div class="state-detail" title="${esc(raw)}">${esc(raw)}</div>`
       : "";
-    const gate = room.gate_score == null ? "-" : Number(room.gate_score).toFixed(1);
-    const inliers = room.inliers == null ? "-" : room.inliers;
     const bestText = room.best
-      ? `${esc(skinCn(room.best))}${room.inliers != null && room.inliers < 30 ? ' <span class="badge bg-secondary-lt text-secondary">候选</span>' : ""}`
-      : "-";
-    const last = room.last_hit
-      ? `<span class="text-secondary small">${esc(room.last_hit.time)}</span><br>${esc(room.last_hit.label_cn || room.last_hit.skin)} <span class="text-secondary small">${esc(room.last_hit.position || "")}</span>`
+      ? `<span class="skin-chip ${skinClass(room.best)}">${esc(skinCn(room.best))}</span>${room.inliers != null && room.inliers < 30 ? ' <span class="badge bg-secondary-lt text-secondary">候选</span>' : ""}`
       : '<span class="text-secondary">-</span>';
-    return `<tr>
-      <td><div class="room-name">${esc(room.name)}</div></td>
+    const last = room.last_hit
+      ? `<div class="last-hit"><span class="last-hit-time">${esc(room.last_hit.time)}</span><div class="last-hit-main">${esc(room.last_hit.label_cn || room.last_hit.skin)} <span class="text-secondary small">${esc(room.last_hit.position || "")}</span></div></div>`
+      : '<span class="text-secondary">-</span>';
+    return `<tr class="room-row kind-${kind}">
+      <td>
+        <div class="d-flex align-items-center gap-2">
+          <span class="room-avatar">${esc((room.name || "?").slice(0, 1))}</span>
+          <div class="min-w-0"><div class="room-name">${esc(room.name)}</div></div>
+        </div>
+      </td>
       <td>${room.url ? `<a class="room-link" href="${esc(room.url)}" target="_blank" rel="noreferrer"><i class="ti ti-external-link me-1"></i>进入</a>` : "-"}</td>
       <td><span class="badge ${info.cls}"><i class="ti ${info.icon} me-1"></i>${esc(info.label)}</span>${detail}</td>
-      <td class="text-secondary">${gate}</td>
+      <td>${gateHtml(room.gate_score)}</td>
       <td>${bestText}</td>
-      <td class="text-secondary">${inliers}</td>
+      <td>${inliersHtml(room.inliers)}</td>
       <td>${signalHtml(room)}</td>
       <td>${last}</td>
     </tr>`;
@@ -168,33 +243,62 @@ function renderStatus(rooms) {
 
 function renderHits(hits) {
   const el = $("#hits");
+  const count = $("#hitCount");
   if (!hits || !hits.length) {
-    el.innerHTML = '<div class="list-group-item text-secondary text-center py-4">还没有命中</div>';
+    if (count) count.classList.add("d-none");
+    el.innerHTML = '<div class="list-group-item empty-state"><i class="ti ti-history"></i><span>还没有命中</span><small>检测到暃的皮肤后会出现在这里</small></div>';
     return;
+  }
+  if (count) {
+    count.textContent = hits.length;
+    count.classList.remove("d-none");
   }
   el.innerHTML = hits.slice(0, 24).map((hit) => {
     const base = String(hit.snapshot || "").split(/[\\/]/).pop();
     const img = base
-      ? `<a href="/alerts/${encodeURIComponent(base)}" target="_blank" rel="noreferrer"><img class="hit-thumb" src="/alerts/${encodeURIComponent(base)}" alt=""></a>`
+      ? `<a href="/alerts/${encodeURIComponent(base)}" target="_blank" rel="noreferrer" class="hit-thumb-wrap"><img class="hit-thumb" src="/alerts/${encodeURIComponent(base)}" alt=""></a>`
       : '<span class="hit-thumb d-inline-block"></span>';
-    return `<div class="list-group-item">
-      <div class="d-flex align-items-center gap-3">
+    return `<div class="list-group-item hit-item">
+      <span class="hit-rail"><i></i></span>
+      <div class="d-flex align-items-start gap-3">
         ${img}
         <div class="flex-fill min-w-0">
-          <div class="fw-bold text-truncate">${esc(hit.room)} · ${esc(hit.label_cn || skinCn(hit.skin))}</div>
-          <div class="text-secondary small">${esc(hit.time)} · ${esc(hit.position || "")}</div>
-          <span class="badge bg-success-lt text-success mt-1">inliers ${esc(hit.inliers)}</span>
+          <div class="d-flex align-items-start justify-content-between gap-2">
+            <div class="hit-room text-truncate">${esc(hit.room)}</div>
+            <span class="hit-time">${esc(hit.time)}</span>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+            <span class="skin-chip ${skinClass(hit.skin)}">${esc(hit.label_cn || skinCn(hit.skin))}</span>
+            <span class="hit-pos">${esc(hit.position || "")}</span>
+          </div>
+          <div class="mt-2"><span class="inliers ${Number(hit.inliers) >= 30 ? "ok" : "warn"}"><i></i>inliers ${esc(hit.inliers)}</span></div>
         </div>
       </div>
     </div>`;
   }).join("");
 }
 
+function logClass(line) {
+  if (/HIT|NOTIFY/.test(line)) return "log-hit";
+  if (/loading grid|in game on connect/.test(line)) return "log-info";
+  if (/cooldown|backoff|retry/.test(line)) return "log-warn";
+  if (/offline|error|stream lost|failed/.test(line)) return "log-error";
+  return "";
+}
+
 function renderLogs(logs) {
   const el = $("#logs");
   const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
-  el.textContent = (logs || []).join("\n");
-  $("#logCount").textContent = logs && logs.length ? `${logs.length} 行` : "";
+  if (!logs || !logs.length) {
+    el.innerHTML = '<div class="log-empty"><i class="ti ti-terminal-2"></i><span>等待监控启动…</span><small>启动后这里会实时滚动运行日志</small></div>';
+    $("#logCount").textContent = "";
+    return;
+  }
+  el.innerHTML = logs.map((line) => {
+    const cls = logClass(line);
+    return `<div class="log-line ${cls}">${esc(line)}</div>`;
+  }).join("");
+  $("#logCount").textContent = logs.length ? `${logs.length} 行` : "";
   if (atBottom) el.scrollTop = el.scrollHeight;
 }
 
@@ -252,17 +356,7 @@ function initChart() {
       maintainAspectRatio: false,
       cutout: "68%",
       plugins: {
-        legend: {
-          position: "bottom",
-          labels: {
-            color: Chart.defaults.color,
-            usePointStyle: true,
-            pointStyle: "circle",
-            boxWidth: 8,
-            boxHeight: 8,
-            padding: 14,
-          },
-        },
+        legend: { display: false },
         tooltip: { enabled: true },
       },
     },
@@ -280,6 +374,24 @@ function updateChart(rooms) {
   const stopped = Math.max(0, rooms.length - watching - cooldown - offline);
   state.chart.data.datasets[0].data = [watching, cooldown, offline, stopped];
   state.chart.update("none");
+  const total = $("#chartTotal");
+  if (total) total.textContent = rooms.length;
+  renderChartLegend([
+    ["监控中", watching, "watching"],
+    ["冷却中", cooldown, "cooldown"],
+    ["离线 / 掉流", offline, "offline"],
+    ["停止 / 未启用", stopped, "stopped"],
+  ]);
+}
+
+function renderChartLegend(items) {
+  const el = $("#chartLegend");
+  if (!el) return;
+  el.innerHTML = items.map(([label, value, kind]) => `<div class="chart-legend-item">
+    <span class="chart-legend-dot ${kind}"></span>
+    <span class="chart-legend-label">${label}</span>
+    <span class="chart-legend-value">${value}</span>
+  </div>`).join("");
 }
 
 async function refreshStatus() {
@@ -316,7 +428,7 @@ function renderConfig() {
     <td><input type="text" class="form-control form-control-sm cfg-url" value="${esc(room.url)}" placeholder="https://live.douyin.com/..."></td>
     <td><label class="form-check form-switch m-0"><input class="form-check-input cfg-enabled" type="checkbox" ${room.enabled ? "checked" : ""}></label></td>
     <td><button class="btn btn-sm btn-outline-danger cfg-del" title="删除"><i class="ti ti-trash"></i></button></td>
-  </tr>`).join("") || '<tr><td colspan="4" class="text-secondary text-center py-4">还没有房间，点击“添加房间”</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="4" class="text-secondary text-center py-4"><i class="ti ti-plus me-1"></i>还没有房间，点击“添加房间”</td></tr>';
 
   body.querySelectorAll(".cfg-del").forEach((button) => {
     button.onclick = () => {
@@ -498,6 +610,21 @@ $("#btnAddRoom").onclick = () => {
 
 $("#btnSaveRooms").onclick = saveConfig;
 $("#btnCaptcha").onclick = openCaptcha;
+
+document.querySelectorAll("#roomFilters [data-filter]").forEach((button) => {
+  button.onclick = () => {
+    state.filter = button.dataset.filter || "all";
+    document.querySelectorAll("#roomFilters [data-filter]").forEach((btn) => {
+      btn.classList.toggle("active", btn === button);
+    });
+    renderStatus(state.rooms);
+  };
+});
+
+$("#roomSearch").addEventListener("input", (event) => {
+  state.query = event.target.value.trim().toLowerCase();
+  renderStatus(state.rooms);
+});
 $("#btnCloseCaptcha").onclick = closeCaptcha;
 $("#btnCaptchaStart").onclick = startCaptcha;
 $("#btnCaptchaStop").onclick = async () => {

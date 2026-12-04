@@ -4,31 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>暃皮肤直播监控</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler/tabler.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler-icons/tabler-icons.min.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=6">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=10">
 </head>
 <body class="layout-fluid">
   <div class="page">
     <header class="navbar navbar-expand-md d-print-none">
       <div class="container-xl flex-wrap gap-2">
         <div class="navbar-brand navbar-brand-autodark d-flex align-items-center gap-2 me-auto">
-          <span class="brand-mark">暃</span>
+          <span class="brand-mark"><img class="brand-logo" src="{{ url_for('static', filename='logo.svg') }}" alt="暃"></span>
           <div>
-            <div class="h2 mb-0">暃皮肤直播监控</div>
-            <div class="text-secondary small">抖音 · 5v5 加载画面 · 碧珀绯影 / 星界游侠 / 埋骨钱 / 朽木白哉</div>
+            <div class="h2 mb-1">暃皮肤直播监控</div>
+            <div class="d-flex flex-wrap align-items-center gap-1 skin-tags">
+              <span class="skin-tag"><i class="skin-dot bipo"></i>碧珀绯影</span>
+              <span class="skin-tag"><i class="skin-dot xingjie"></i>星界游侠</span>
+              <span class="skin-tag"><i class="skin-dot maigu"></i>埋骨钱</span>
+              <span class="skin-tag"><i class="skin-dot xiujie"></i>朽木白哉</span>
+            </div>
           </div>
         </div>
         <div class="navbar-nav flex-row flex-wrap align-items-center gap-2">
           <span id="runState" class="badge bg-secondary-lt">未启动</span>
           <button id="btnStart" class="btn btn-primary btn-sm">
-            <i class="ti ti-player-play me-1"></i>启动监控
+            <i class="ti ti-player-play me-1"></i><span class="btn-label-full">启动监控</span><span class="btn-label-short">启动</span>
           </button>
           <button id="btnStop" class="btn btn-outline-secondary btn-sm">
-            <i class="ti ti-player-stop me-1"></i>停止
+            <i class="ti ti-player-stop me-1"></i><span class="btn-label-full">停止</span><span class="btn-label-short">停止</span>
           </button>
           <button id="btnCaptcha" class="btn btn-warning btn-sm">
-            <i class="ti ti-shield-lock me-1"></i>验证码 / Cookie
+            <i class="ti ti-shield-lock me-1"></i><span class="btn-label-full">验证码 / Cookie</span><span class="btn-label-short">验证码</span>
           </button>
           <button id="btnTheme" class="btn btn-icon btn-outline-secondary" title="切换主题">
             <i id="themeIcon" class="ti ti-moon"></i>
@@ -51,60 +57,60 @@
             <button id="attentionBtn" class="btn btn-warning btn-sm">去验证</button>
           </div>
 
-          <div class="row row-deck row-cards mb-3">
+          <div id="summary" class="row row-deck row-cards mb-3">
             <div class="col-6 col-lg-3">
-              <div class="card">
+              <div class="card stat-card accent-primary">
                 <div class="card-body">
-                  <div class="d-flex align-items-center justify-content-between">
+                  <div class="stat-head">
                     <div>
-                      <div class="text-secondary small">总房间</div>
-                      <div class="h1 mb-1" id="statTotal">0</div>
-                      <div class="text-secondary small">最多 10 个</div>
+                      <div class="stat-label">总房间</div>
+                      <div class="stat-value" id="statTotal">0</div>
                     </div>
-                    <span class="avatar avatar-lg bg-primary-lt text-primary"><i class="ti ti-broadcast fs-2"></i></span>
+                    <span class="stat-icon"><i class="ti ti-broadcast"></i></span>
                   </div>
+                  <div class="stat-foot"><i class="ti ti-stack-2"></i>最多 10 个直播间</div>
                 </div>
               </div>
             </div>
             <div class="col-6 col-lg-3">
-              <div class="card">
+              <div class="card stat-card accent-success">
                 <div class="card-body">
-                  <div class="d-flex align-items-center justify-content-between">
+                  <div class="stat-head">
                     <div>
-                      <div class="text-secondary small">正在监控</div>
-                      <div class="h1 mb-1 text-success" id="statWatching">0</div>
-                      <div class="text-secondary small">1 fps 检测中</div>
+                      <div class="stat-label">正在监控</div>
+                      <div class="stat-value" id="statWatching">0</div>
                     </div>
-                    <span class="avatar avatar-lg bg-success-lt text-success"><i class="ti ti-activity fs-2"></i></span>
+                    <span class="stat-icon"><i class="ti ti-activity"></i></span>
                   </div>
+                  <div class="stat-foot"><i class="ti ti-bolt"></i>1 fps 画面检测</div>
                 </div>
               </div>
             </div>
             <div class="col-6 col-lg-3">
-              <div class="card">
+              <div class="card stat-card accent-warning">
                 <div class="card-body">
-                  <div class="d-flex align-items-center justify-content-between">
+                  <div class="stat-head">
                     <div>
-                      <div class="text-secondary small">冷却中</div>
-                      <div class="h1 mb-1 text-warning" id="statCooldown">0</div>
-                      <div class="text-secondary small">每 50 秒探针</div>
+                      <div class="stat-label">冷却中</div>
+                      <div class="stat-value" id="statCooldown">0</div>
                     </div>
-                    <span class="avatar avatar-lg bg-warning-lt text-warning"><i class="ti ti-clock fs-2"></i></span>
+                    <span class="stat-icon"><i class="ti ti-clock-hour-4"></i></span>
                   </div>
+                  <div class="stat-foot"><i class="ti ti-radar-2"></i>每 50 秒探针</div>
                 </div>
               </div>
             </div>
             <div class="col-6 col-lg-3">
-              <div class="card">
+              <div class="card stat-card accent-danger">
                 <div class="card-body">
-                  <div class="d-flex align-items-center justify-content-between">
+                  <div class="stat-head">
                     <div>
-                      <div class="text-secondary small">离线 / 掉流</div>
-                      <div class="h1 mb-1 text-danger" id="statOffline">0</div>
-                      <div class="text-secondary small">自动重试</div>
+                      <div class="stat-label">离线 / 掉流</div>
+                      <div class="stat-value" id="statOffline">0</div>
                     </div>
-                    <span class="avatar avatar-lg bg-danger-lt text-danger"><i class="ti ti-plug-off fs-2"></i></span>
+                    <span class="stat-icon"><i class="ti ti-plug-off"></i></span>
                   </div>
+                  <div class="stat-foot"><i class="ti ti-refresh"></i>自动退避重连</div>
                 </div>
               </div>
             </div>
@@ -117,6 +123,20 @@
                   <h3 class="card-title"><i class="ti ti-list-details me-2"></i>直播间状态</h3>
                   <div class="card-actions">
                     <span id="lastRefresh" class="text-secondary small">等待刷新</span>
+                  </div>
+                </div>
+                <div class="card-body py-2 border-bottom">
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="btn-group btn-group-sm" id="roomFilters" role="group">
+                      <button class="btn btn-outline-secondary active" data-filter="all">全部 <span class="badge bg-secondary-lt ms-1" id="filterAll">0</span></button>
+                      <button class="btn btn-outline-secondary" data-filter="watching">监控中 <span class="badge bg-success-lt ms-1" id="filterWatching">0</span></button>
+                      <button class="btn btn-outline-secondary" data-filter="cooldown">冷却中 <span class="badge bg-warning-lt ms-1" id="filterCooldown">0</span></button>
+                      <button class="btn btn-outline-secondary" data-filter="offline">离线 <span class="badge bg-danger-lt ms-1" id="filterOffline">0</span></button>
+                    </div>
+                    <div class="input-icon" style="width:220px;max-width:100%">
+                      <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+                      <input id="roomSearch" class="form-control form-control-sm" placeholder="搜索房间">
+                    </div>
                   </div>
                 </div>
                 <div class="table-responsive">
@@ -175,23 +195,36 @@
               <div class="card mb-3">
                 <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-donut me-2"></i>房间状态分布</h3></div>
                 <div class="card-body">
-                  <div class="chart-box"><canvas id="stateChart"></canvas></div>
+                  <div class="chart-box">
+                    <canvas id="stateChart"></canvas>
+                    <div class="chart-center">
+                      <div class="chart-total" id="chartTotal">0</div>
+                      <div class="text-secondary small">房间</div>
+                    </div>
+                  </div>
+                  <div id="chartLegend" class="chart-legend"></div>
                 </div>
               </div>
 
               <div class="card mb-3">
-                <div class="card-header"><h3 class="card-title"><i class="ti ti-history me-2"></i>最近命中</h3></div>
+                <div class="card-header">
+                  <h3 class="card-title"><i class="ti ti-history me-2"></i>命中时间线</h3>
+                  <span id="hitCount" class="badge bg-success-lt text-success d-none">0</span>
+                </div>
                 <div id="hits" class="list-group list-group-flush hit-list">
                   <div class="list-group-item text-secondary text-center py-4">还没有命中</div>
                 </div>
               </div>
 
-              <div class="card">
+              <div class="card log-card">
                 <div class="card-header">
                   <h3 class="card-title"><i class="ti ti-terminal-2 me-2"></i>运行日志</h3>
-                  <span id="logCount" class="text-secondary small"></span>
+                  <span class="d-flex align-items-center gap-2">
+                    <i class="log-live" title="实时"></i>
+                    <span id="logCount" class="text-secondary small"></span>
+                  </span>
                 </div>
-                <pre id="logs" class="log-panel"></pre>
+                <div id="logs" class="log-panel"></div>
               </div>
             </div>
           </div>
@@ -235,6 +268,6 @@
   <div id="toast" class="app-toast d-none"></div>
 
   <script src="{{ url_for('static', filename='vendor/chart/chart.umd.min.js') }}"></script>
-  <script src="{{ url_for('static', filename='app.js') }}?v=6"></script>
+  <script src="{{ url_for('static', filename='app.js') }}?v=10"></script>
 </body>
 </html>
