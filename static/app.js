@@ -92,6 +92,17 @@ function beep() {
 }
 
 // --------------------------------------------------------------- theme
+function chartColors() {
+  const css = getComputedStyle(document.documentElement);
+  const get = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+  return [
+    get("--status-watching", "#2f9e6e"),
+    get("--status-cooldown", "#d99a2b"),
+    get("--status-offline", "#d05a5a"),
+    get("--tblr-border-color", "#9ca3af"),
+  ];
+}
+
 function applyTheme(theme) {
   state.theme = theme === "light" ? "light" : "dark";
   const dark = state.theme === "dark";
@@ -100,7 +111,8 @@ function applyTheme(theme) {
   if (icon) icon.className = `ti ${dark ? "ti-moon" : "ti-sun"}`;
   localStorage.setItem("fei-theme", state.theme);
   if (state.chart && window.Chart) {
-    Chart.defaults.color = dark ? "#9aa8bf" : "#5c6b82";
+    Chart.defaults.color = dark ? "#a1a1aa" : "#71717a";
+    state.chart.data.datasets[0].backgroundColor = chartColors();
     state.chart.update();
   }
 }
@@ -339,14 +351,14 @@ function initChart() {
   const canvas = $("#stateChart");
   if (!canvas) return;
   const dark = state.theme === "dark";
-  Chart.defaults.color = dark ? "#9aa8bf" : "#5c6b82";
+  Chart.defaults.color = dark ? "#a1a1aa" : "#71717a";
   state.chart = new Chart(canvas, {
     type: "doughnut",
     data: {
       labels: ["监控中", "冷却中", "离线 / 掉流", "停止 / 未启用"],
       datasets: [{
         data: [0, 0, 0, 0],
-        backgroundColor: ["#2fb344", "#f59f00", "#d63939", "#6c7a91"],
+        backgroundColor: chartColors(),
         borderWidth: 0,
         hoverOffset: 3,
       }],

@@ -7,14 +7,14 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler/tabler.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler-icons/tabler-icons.min.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=10">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=13">
 </head>
 <body class="layout-fluid">
   <div class="page">
     <header class="navbar navbar-expand-md d-print-none">
       <div class="container-xl flex-wrap gap-2">
         <div class="navbar-brand navbar-brand-autodark d-flex align-items-center gap-2 me-auto">
-          <span class="brand-mark"><img class="brand-logo" src="{{ url_for('static', filename='logo.svg') }}" alt="暃"></span>
+          <span class="brand-mark">暃</span>
           <div>
             <div class="h2 mb-1">暃皮肤直播监控</div>
             <div class="d-flex flex-wrap align-items-center gap-1 skin-tags">
@@ -33,7 +33,7 @@
           <button id="btnStop" class="btn btn-outline-secondary btn-sm">
             <i class="ti ti-player-stop me-1"></i><span class="btn-label-full">停止</span><span class="btn-label-short">停止</span>
           </button>
-          <button id="btnCaptcha" class="btn btn-warning btn-sm">
+          <button id="btnCaptcha" class="btn btn-outline-secondary btn-sm">
             <i class="ti ti-shield-lock me-1"></i><span class="btn-label-full">验证码 / Cookie</span><span class="btn-label-short">验证码</span>
           </button>
           <button id="btnTheme" class="btn btn-icon btn-outline-secondary" title="切换主题">
@@ -268,6 +268,6 @@
   <div id="toast" class="app-toast d-none"></div>
 
   <script src="{{ url_for('static', filename='vendor/chart/chart.umd.min.js') }}"></script>
-  <script src="{{ url_for('static', filename='app.js') }}?v=10"></script>
+  <script src="{{ url_for('static', filename='app.js') }}?v=13"></script>
 </body>
 </html>
