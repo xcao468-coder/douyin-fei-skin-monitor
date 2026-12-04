@@ -1,140 +1,240 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>暃皮肤直播监控</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler/tabler.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler-icons/tabler-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=6">
 </head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo">暃</div>
-      <div>
-        <h1>暃皮肤直播监控</h1>
-        <p>抖音 · 5v5 加载画面 · 碧珀绯影 / 星界游侠 / 埋骨钱 / 朽木白哉</p>
-      </div>
-    </div>
-    <div class="top-actions">
-      <span id="runState" class="chip">未启动</span>
-      <button id="btnStart" class="btn primary">启动监控</button>
-      <button id="btnStop" class="btn">停止</button>
-      <button id="btnCaptcha" class="btn warn">验证码 / 刷新 Cookie</button>
-    </div>
-  </header>
-
-  <main>
-    <section id="attention" class="attention hidden">
-      <div>
-        <strong id="attentionTitle">需要处理</strong>
-        <span id="attentionText" class="muted"></span>
-      </div>
-      <button id="attentionBtn" class="btn warn small">去验证</button>
-    </section>
-
-    <section class="summary" id="summary">
-      <div class="stat"><div class="label">总房间</div><div class="value" id="statTotal">0</div><div class="hint">最多 10 个</div></div>
-      <div class="stat ok"><div class="label">正在监控</div><div class="value" id="statWatching">0</div><div class="hint">1 fps 检测中</div></div>
-      <div class="stat warn"><div class="label">冷却中</div><div class="value" id="statCooldown">0</div><div class="hint">每 50 秒探针</div></div>
-      <div class="stat err"><div class="label">离线 / 掉流</div><div class="value" id="statOffline">0</div><div class="hint">自动重试</div></div>
-    </section>
-
-    <div class="columns">
-      <div class="col-main">
-        <section class="panel">
-          <div class="panel-head">
-            <h2>直播间状态</h2>
-            <span class="muted" id="lastRefresh">等待刷新</span>
+<body class="layout-fluid">
+  <div class="page">
+    <header class="navbar navbar-expand-md d-print-none">
+      <div class="container-xl flex-wrap gap-2">
+        <div class="navbar-brand navbar-brand-autodark d-flex align-items-center gap-2 me-auto">
+          <span class="brand-mark">暃</span>
+          <div>
+            <div class="h2 mb-0">暃皮肤直播监控</div>
+            <div class="text-secondary small">抖音 · 5v5 加载画面 · 碧珀绯影 / 星界游侠 / 埋骨钱 / 朽木白哉</div>
           </div>
-          <div class="table-wrap">
-            <table class="status-table">
-              <thead>
-                <tr>
-                  <th>房间</th>
-                  <th>链接</th>
-                  <th>状态</th>
-                  <th>门控</th>
-                  <th title="仅显示 SIFT 最高候选；inliers>=30 且 3 倍 margin 才会报警">最佳候选</th>
-                  <th>inliers</th>
-                  <th>信号 G/B/H</th>
-                  <th>最近命中</th>
-                </tr>
-              </thead>
-              <tbody id="statusBody">
-                <tr><td colspan="8" class="empty">正在加载...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+        </div>
+        <div class="navbar-nav flex-row flex-wrap align-items-center gap-2">
+          <span id="runState" class="badge bg-secondary-lt">未启动</span>
+          <button id="btnStart" class="btn btn-primary btn-sm">
+            <i class="ti ti-player-play me-1"></i>启动监控
+          </button>
+          <button id="btnStop" class="btn btn-outline-secondary btn-sm">
+            <i class="ti ti-player-stop me-1"></i>停止
+          </button>
+          <button id="btnCaptcha" class="btn btn-warning btn-sm">
+            <i class="ti ti-shield-lock me-1"></i>验证码 / Cookie
+          </button>
+          <button id="btnTheme" class="btn btn-icon btn-outline-secondary" title="切换主题">
+            <i id="themeIcon" class="ti ti-moon"></i>
+          </button>
+        </div>
+      </div>
+    </header>
 
-        <section class="panel">
-          <div class="panel-head">
-            <h2>房间配置</h2>
-            <div class="actions">
-              <button id="btnAddRoom" class="btn small">+ 添加房间</button>
-              <button id="btnSaveRooms" class="btn primary small">保存并应用</button>
+    <div class="page-wrapper">
+      <div class="page-body">
+        <div class="container-xl">
+          <div id="attention" class="alert alert-warning d-none align-items-center justify-content-between gap-3" role="alert">
+            <div class="d-flex align-items-center gap-2">
+              <i class="ti ti-alert-triangle fs-2"></i>
+              <div>
+                <strong id="attentionTitle">需要处理</strong>
+                <span id="attentionText" class="ms-2"></span>
+              </div>
+            </div>
+            <button id="attentionBtn" class="btn btn-warning btn-sm">去验证</button>
+          </div>
+
+          <div class="row row-deck row-cards mb-3">
+            <div class="col-6 col-lg-3">
+              <div class="card">
+                <div class="card-body">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <div class="text-secondary small">总房间</div>
+                      <div class="h1 mb-1" id="statTotal">0</div>
+                      <div class="text-secondary small">最多 10 个</div>
+                    </div>
+                    <span class="avatar avatar-lg bg-primary-lt text-primary"><i class="ti ti-broadcast fs-2"></i></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="card">
+                <div class="card-body">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <div class="text-secondary small">正在监控</div>
+                      <div class="h1 mb-1 text-success" id="statWatching">0</div>
+                      <div class="text-secondary small">1 fps 检测中</div>
+                    </div>
+                    <span class="avatar avatar-lg bg-success-lt text-success"><i class="ti ti-activity fs-2"></i></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="card">
+                <div class="card-body">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <div class="text-secondary small">冷却中</div>
+                      <div class="h1 mb-1 text-warning" id="statCooldown">0</div>
+                      <div class="text-secondary small">每 50 秒探针</div>
+                    </div>
+                    <span class="avatar avatar-lg bg-warning-lt text-warning"><i class="ti ti-clock fs-2"></i></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="card">
+                <div class="card-body">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <div class="text-secondary small">离线 / 掉流</div>
+                      <div class="h1 mb-1 text-danger" id="statOffline">0</div>
+                      <div class="text-secondary small">自动重试</div>
+                    </div>
+                    <span class="avatar avatar-lg bg-danger-lt text-danger"><i class="ti ti-plug-off fs-2"></i></span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="table-wrap">
-            <table class="config-table">
-              <thead>
-                <tr>
-                  <th style="width:150px">名称</th>
-                  <th>直播间 URL / 房间号</th>
-                  <th style="width:70px">启用</th>
-                  <th style="width:70px">操作</th>
-                </tr>
-              </thead>
-              <tbody id="configBody"></tbody>
-            </table>
+
+          <div class="row row-cards">
+            <div class="col-lg-8">
+              <div class="card mb-3">
+                <div class="card-header">
+                  <h3 class="card-title"><i class="ti ti-list-details me-2"></i>直播间状态</h3>
+                  <div class="card-actions">
+                    <span id="lastRefresh" class="text-secondary small">等待刷新</span>
+                  </div>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-vcenter card-table">
+                    <thead>
+                      <tr>
+                        <th>房间</th>
+                        <th>链接</th>
+                        <th>状态</th>
+                        <th>门控</th>
+                        <th title="仅显示 SIFT 最高候选；inliers>=30 且 3 倍 margin 才会报警">最佳候选</th>
+                        <th>inliers</th>
+                        <th>信号 G/B/H</th>
+                        <th>最近命中</th>
+                      </tr>
+                    </thead>
+                    <tbody id="statusBody">
+                      <tr><td colspan="8" class="text-secondary text-center py-4">正在加载...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title"><i class="ti ti-adjustments me-2"></i>房间配置</h3>
+                  <div class="card-actions">
+                    <button id="btnAddRoom" class="btn btn-outline-secondary btn-sm">
+                      <i class="ti ti-plus me-1"></i>添加房间
+                    </button>
+                    <button id="btnSaveRooms" class="btn btn-primary btn-sm">
+                      <i class="ti ti-device-floppy me-1"></i>保存并应用
+                    </button>
+                  </div>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-vcenter card-table">
+                    <thead>
+                      <tr>
+                        <th style="width:150px">名称</th>
+                        <th>直播间 URL / 房间号</th>
+                        <th style="width:80px">启用</th>
+                        <th style="width:70px">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="configBody"></tbody>
+                  </table>
+                </div>
+                <div class="card-body text-secondary small">
+                  最多 10 个；保存后自动重启监控。示例：https://live.douyin.com/862492571987
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-4">
+              <div class="card mb-3">
+                <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-donut me-2"></i>房间状态分布</h3></div>
+                <div class="card-body">
+                  <div class="chart-box"><canvas id="stateChart"></canvas></div>
+                </div>
+              </div>
+
+              <div class="card mb-3">
+                <div class="card-header"><h3 class="card-title"><i class="ti ti-history me-2"></i>最近命中</h3></div>
+                <div id="hits" class="list-group list-group-flush hit-list">
+                  <div class="list-group-item text-secondary text-center py-4">还没有命中</div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title"><i class="ti ti-terminal-2 me-2"></i>运行日志</h3>
+                  <span id="logCount" class="text-secondary small"></span>
+                </div>
+                <pre id="logs" class="log-panel"></pre>
+              </div>
+            </div>
           </div>
-          <p class="hint">最多 10 个；保存后会自动重启监控。示例：https://live.douyin.com/862492571987</p>
-        </section>
-      </div>
-
-      <aside class="col-side">
-        <section class="panel">
-          <div class="panel-head"><h2>最近命中</h2><span class="muted">自动刷新</span></div>
-          <div id="hits" class="hits">
-            <div class="empty">还没有命中</div>
-          </div>
-        </section>
-
-        <section class="panel">
-          <div class="panel-head"><h2>运行日志</h2><span class="muted" id="logCount"></span></div>
-          <pre id="logs" class="logs"></pre>
-        </section>
-      </aside>
-    </div>
-  </main>
-
-  <div id="captchaModal" class="modal hidden">
-    <div class="modal-card">
-      <div class="modal-head">
-        <div>
-          <h2>抖音验证码 / Cookie</h2>
-          <p class="muted">在下方画面里按住滑块拖到缺口处；单击可以点页面按钮（如刷新）。</p>
         </div>
-        <button id="btnCloseCaptcha" class="icon-btn" title="关闭">×</button>
-      </div>
-      <div class="captcha-bar">
-        <select id="captchaRoom"></select>
-        <button id="btnCaptchaStart" class="btn primary small">打开验证页</button>
-        <button id="btnCaptchaStop" class="btn small">停止</button>
-        <span id="captchaStatus" class="chip">idle</span>
-      </div>
-      <div class="captcha-stage">
-        <img id="captchaImg" alt="验证码画面" draggable="false" src="">
-        <div id="captchaEmpty" class="empty">点击“打开验证页”后，这里会显示实时画面</div>
-      </div>
-      <div class="modal-foot">
-        <span id="captchaMessage" class="muted"></span>
-        <span class="muted">验证通过后会自动保存 Cookie 并重启监控。</span>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
-  <script src="{{ url_for('static', filename='app.js') }}?v=2"></script>
+  <div id="captchaModal" class="captcha-modal d-none">
+    <div class="card captcha-dialog">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title mb-1">抖音验证码 / Cookie</h3>
+          <div class="text-secondary small">在画面里按住滑块拖到缺口；单击可以点页面按钮（刷新等）。</div>
+        </div>
+        <button id="btnCloseCaptcha" class="btn btn-icon btn-outline-secondary" title="关闭">
+          <i class="ti ti-x"></i>
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <select id="captchaRoom" class="form-select" style="max-width:420px"></select>
+          <button id="btnCaptchaStart" class="btn btn-primary btn-sm">
+            <i class="ti ti-external-link me-1"></i>打开验证页
+          </button>
+          <button id="btnCaptchaStop" class="btn btn-outline-secondary btn-sm">停止</button>
+          <span id="captchaStatus" class="badge bg-secondary-lt">idle</span>
+        </div>
+        <div class="captcha-stage">
+          <img id="captchaImg" alt="验证码画面" draggable="false" src="">
+          <div id="captchaEmpty" class="text-secondary text-center">点击「打开验证页」后，这里会显示实时画面</div>
+        </div>
+      </div>
+      <div class="card-footer d-flex justify-content-between gap-3 flex-wrap">
+        <span id="captchaMessage" class="text-secondary"></span>
+        <span class="text-secondary small">验证通过后会自动保存 Cookie 并重启监控。</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="app-toast d-none"></div>
+
+  <script src="{{ url_for('static', filename='vendor/chart/chart.umd.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}?v=6"></script>
 </body>
 </html>
